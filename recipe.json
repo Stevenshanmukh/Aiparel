@@ -1,0 +1,29 @@
+{
+  "sku": "ECO_CASE_ANGLE",
+  "base_image": "372b35d8-1fb7-4277-a547-7bcbed7f810b.png",
+  "mask": "print_mask.png",
+  "quad_tl_tr_br_bl_px": [
+    [
+      987.4773559570312,
+      934.088623046875
+    ],
+    [
+      1059.955078125,
+      952.6107177734375
+    ],
+    [
+      1029.702392578125,
+      1070.9906005859375
+    ],
+    [
+      957.2246704101562,
+      1052.468505859375
+    ]
+  ],
+  "fit_mode": "cover",
+  "warp": "perspective",
+  "shading": {
+    "mode": "intrinsic_divide",
+    "file": "shading_map.png"
+  }
+}
