@@ -864,3 +864,352 @@ button.action-button-leaf:active {
     color: #037cc7;
     font-size: 1.5em;
 }
+
+
+/* =============================================================================
+   DESIGN STUDIO - Canvas Editor & Image Library
+   ============================================================================= */
+
+.design-studio-wrapper {
+    width: 100%;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 0 20px 40px 20px;
+}
+
+.editor-workspace {
+    display: grid;
+    grid-template-columns: 260px 1fr 260px;
+    gap: 12px;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 4px 20px rgba(70, 181, 173, 0.1);
+    margin: 20px 0;
+    padding: 12px;
+    min-height: 600px;
+    height: calc(100vh - 120px);
+    max-height: calc(100vh - 120px);
+}
+
+.editor-sidebar-left {
+    background: white;
+    border-radius: 8px;
+    border: 2px solid #e0f7fa;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(70, 181, 173, 0.08);
+    min-height: 0;
+}
+
+.editor-canvas-area {
+    background: #f8f9fa;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 2px solid #e0f7fa;
+}
+
+.editor-canvas-toolbar {
+    background: linear-gradient(135deg, #46b5ad 0%, #1F5E88 100%);
+    padding: 6px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.editor-canvas-wrapper {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    background: #f8f9fa;
+    width: 100%;
+    overflow: hidden;
+}
+
+.editor-sidebar-right {
+    background: white;
+    padding: 16px;
+    border-radius: 8px;
+    border: 2px solid #e0f7fa;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    overflow-x: hidden;
+    box-shadow: 0 2px 8px rgba(70, 181, 173, 0.08);
+    min-width: 0;
+}
+
+.editor-sidebar-right * { box-sizing: border-box; }
+
+.editor-sidebar-right select,
+.editor-sidebar-right input[type="color"],
+.editor-sidebar-right input[type="range"],
+.editor-sidebar-right button {
+    width: 100% !important;
+    min-width: 100%;
+    box-sizing: border-box;
+    font-size: 0.78rem;
+}
+
+.editor-sidebar-right select {
+    padding: 8px 10px;
+    height: 38px;
+    border: 2px solid #e0f7fa;
+    border-radius: 8px;
+    background: white;
+    color: #1F5E88;
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.editor-sidebar-right select:focus { outline: none; border-color: #46b5ad; }
+
+.editor-sidebar-title { margin: 0 0 12px; font-size: 0.9rem; color: #1F5E88; }
+
+.editor-tools-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+.editor-tool-section {
+    margin-bottom: 16px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #e0f7fa;
+}
+
+.editor-tool-section:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+
+.editor-tool-section-title {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #888;
+    letter-spacing: 0.08em;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+}
+
+.editor-tool-control { margin-bottom: 8px; }
+.editor-tool-control:last-child { margin-bottom: 0; }
+
+.editor-tool-label {
+    font-size: 0.72rem;
+    color: #555;
+    margin-bottom: 4px;
+    font-weight: 600;
+}
+
+.editor-slider-value {
+    font-size: 0.72rem;
+    color: #1F5E88;
+    font-weight: 600;
+    text-align: right;
+}
+
+.editor-tool-btn {
+    padding: 9px 12px;
+    border: 2px solid #e0f7fa;
+    border-radius: 8px;
+    background: white;
+    color: #1F5E88;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-sizing: border-box;
+    width: 100%;
+    white-space: nowrap;
+    height: 38px;
+}
+
+.editor-tool-btn:hover { background: #e0f7fa; border-color: #46b5ad; color: #46b5ad; }
+.editor-tool-btn-full { width: 100%; min-width: 100%; max-width: 100%; }
+
+.editor-tool-btn-danger { border-color: #ffebee; color: #e74c3c; background: #fff5f5; }
+.editor-tool-btn-danger:hover { background: #e74c3c; color: white; border-color: #e74c3c; }
+
+.editor-color-picker {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100% !important;
+    min-width: 100%;
+    height: 38px;
+    border: 2px solid #e0f7fa;
+    border-radius: 8px;
+    cursor: pointer;
+    background: transparent;
+    padding: 3px;
+    box-sizing: border-box;
+    display: block;
+}
+
+.editor-color-picker::-webkit-color-swatch-wrapper { padding: 2px; border-radius: 4px; }
+.editor-color-picker::-webkit-color-swatch { border: none; border-radius: 4px; }
+.editor-color-picker:hover { border-color: #46b5ad; }
+
+.editor-slider {
+    width: 100%;
+    height: 6px;
+    border-radius: 3px;
+    background: linear-gradient(to right, #e0f7fa 0%, #46b5ad 100%);
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
+    margin: 8px 0 4px 0;
+}
+
+.editor-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #46b5ad 0%, #1F5E88 100%);
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(70, 181, 173, 0.4);
+}
+
+.editor-slider::-moz-range-thumb {
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #46b5ad 0%, #1F5E88 100%);
+    cursor: pointer;
+    border: none;
+}
+
+/* Image Library Sidebar */
+.image-library-sidebar {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.image-library-sidebar .image-library-tabs {
+    padding: 6px;
+    gap: 4px;
+    display: flex;
+    background: #f8f9fa;
+    border-radius: 8px;
+    margin-bottom: 8px;
+    flex-shrink: 0;
+}
+
+.image-library-tab {
+    flex: 1;
+    padding: 8px 10px;
+    border: none;
+    border-radius: 8px;
+    background: #46b5ad;
+    cursor: pointer;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #fff;
+    transition: all 0.2s ease;
+}
+
+.image-library-tab:hover { background: #0e599d; }
+.image-library-tab.active { background: #0e599d; }
+
+.image-library-panel { display: none; flex-direction: column; flex: 1; overflow-y: auto; min-height: 0; }
+.image-library-panel.active { display: flex; }
+
+.image-library-sidebar-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    padding: 4px;
+}
+
+.image-library-item {
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: all 0.2s ease;
+    background: #f0f0f0;
+    position: relative;
+}
+
+.image-library-item:hover { border-color: #46b5ad; transform: scale(1.04); }
+
+.image-library-item.selected {
+    border-color: #46b5ad;
+    outline: 3px solid #46b5ad;
+    outline-offset: -3px;
+    box-shadow: 0 0 0 3px rgba(70, 181, 173, 0.2);
+}
+
+.image-library-item img { width: 100%; height: 100%; object-fit: cover; }
+
+.image-library-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 80px;
+    color: #999;
+    font-size: 0.82rem;
+    text-align: center;
+    padding: 12px;
+}
+
+.image-library-delete-btn {
+    position: absolute;
+    top: 4px; right: 4px;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(220, 53, 69, 0.9);
+    color: #fff;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    z-index: 10;
+}
+
+.image-library-item:hover .image-library-delete-btn { opacity: 1; }
+.image-library-delete-btn:hover { background: #c82333; }
+
+/* Delete confirmation dialog */
+.delete-image-overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0, 0, 0, 0.6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10000;
+}
+
+.delete-image-dialog {
+    background: #fff;
+    border-radius: 12px;
+    padding: 24px;
+    max-width: 320px;
+    width: 90%;
+    text-align: center;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+}
+
+.delete-image-dialog p { margin: 12px 0 20px; color: #333; font-size: 1rem; }
+.delete-image-buttons { display: flex; gap: 12px; justify-content: center; }

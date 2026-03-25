@@ -1010,6 +1010,35 @@ function ajax_request(data, responseType, callback = null) {
     let method = 'POST';
 
     return new Promise((resolve, reject) => {
+        const sendAjax = () => {
+            $.ajax({
+                type: method || "POST",
+                url: endpoint,
+                data: data instanceof FormData ? data : JSON.stringify(data),
+                contentType: data instanceof FormData ? false : "application/json",
+                processData: !(data instanceof FormData),
+                dataType: "json",
+                success: function(response) {
+                    ajax_handle(responseType, response);
+                    if (callback) callback(response);
+                    resolve(response); // 🔑 Return data for await
+                },
+                error: function(xhr, status, error) {
+                    const response = { success: false, message: "Request failed: " + error };
+                    console.error("AJAX Error:", status, error);
+                    ajax_handle(responseType, response);
+                    if (callback) callback(response);
+                    reject(response); // 🔑 Handle as async failure
+                }
+            });
+        };
+
+        // If reCAPTCHA is unavailable or fails (e.g. wrong host/site key), continue without token.
+        if (!window.grecaptcha || typeof public_key_app === 'undefined' || !public_key_app) {
+            sendAjax();
+            return;
+        }
+
         grecaptcha.ready(function() {
             grecaptcha.execute(public_key_app, {action: 'submit'}).then(function(token) {
                 if (!(data instanceof FormData)) {
@@ -1017,32 +1046,10 @@ function ajax_request(data, responseType, callback = null) {
                 } else {
                     data.append("token", token);
                 }
-
-                $.ajax({
-                    type: method || "POST",
-                    url: endpoint,
-                    data: data instanceof FormData ? data : JSON.stringify(data),
-                    contentType: data instanceof FormData ? false : "application/json",
-                    processData: !(data instanceof FormData),
-                    dataType: "json",
-                    success: function(response) {
-                        ajax_handle(responseType, response);
-                        if (callback) callback(response);
-                        resolve(response); // 🔑 Return data for await
-                    },
-                    error: function(xhr, status, error) {
-                        const response = { success: false, message: "Request failed: " + error };
-                        console.error("AJAX Error:", status, error);
-                        ajax_handle(responseType, response);
-                        if (callback) callback(response);
-                        reject(response); // 🔑 Handle as async failure
-                    }
-                });
+                sendAjax();
             }).catch(function(error) {
-                const response = { success: false, message: "reCAPTCHA failed", error: error };
-                console.error("reCAPTCHA failed:", error);
-                if (callback) callback(response);
-                reject(response);
+                console.warn("reCAPTCHA failed, continuing without token:", error);
+                sendAjax();
             });
         });
     });

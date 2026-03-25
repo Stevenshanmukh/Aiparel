@@ -4769,3 +4769,382 @@ function addSelectedProductToCart() {
     // Close modal - success alert will show when response comes back
     // closeProductSelectionModal();
 }
+
+
+// =============================================================================
+// DESIGN STUDIO - CANVAS EDITOR & IMAGE LIBRARY
+// Extracted from OLD_FILES for intern design studio sandbox section
+// =============================================================================
+
+function createSelectWithOptions(parentElement, attributes, options, firstOption, startingValue = '', fonts = '') {
+    const select = createAndAppendElement('select', attributes, parentElement);
+    option(select, { value: startingValue, selected: true, innerHTML: firstOption });
+
+    let fontsToLoad = [];
+    if (fonts === 'fonts') {
+        Object.keys(options).forEach(key => {
+            createAndAppendElement('option', { value: key, innerHTML: options[key], style: `font-family: ${key};` }, select);
+            fontsToLoad.push(key);
+        });
+    } else {
+        Object.keys(options).forEach(key => {
+            createAndAppendElement('option', { value: key, innerHTML: options[key] }, select);
+        });
+    }
+    if (fonts === 'fonts') {
+        WebFont.load({ google: { families: fontsToLoad } });
+    }
+}
+
+function bringAllTextToFront() {
+    myCanvas.discardActiveObject();
+    myCanvas.getObjects().forEach(obj => {
+        if (obj.type === 'i-text') myCanvas.bringToFront(obj);
+    });
+    myCanvas.renderAll();
+}
+
+function build_canvas(result, shirtColor, image_url) {
+    var canvas_width = 512;
+    var canvas_height = 512;
+
+    myCanvas = new fabric.Canvas('c', { width: canvas_width, height: canvas_height });
+
+    myCanvas.on('mouse:down', function(options) {
+        if (options.target && options.target.type === 'image') {
+            setTimeout(() => { bringAllTextToFront(); }, 0);
+        }
+    });
+
+    const bgColorPicker = document.getElementById('bg-color-picker');
+    if (bgColorPicker) bgColorPicker.value = '#ffffff';
+    const textColorPicker = document.getElementById('text-color-picker');
+    if (textColorPicker) textColorPicker.value = '#000000';
+
+    myCanvas.backgroundColor = '';
+    myCanvas.renderAll();
+
+    fabric.Image.fromURL(image_url, function(img) {
+        if (!img || !img.width || !img.height) return;
+        var imgScale = Math.max(canvas_width / img.width, canvas_height / img.height);
+        img.set({ scaleX: imgScale, scaleY: imgScale, left: 0, top: 0 });
+        myCanvas.add(img);
+        myCanvas.renderAll();
+        updateShirtCanvas();
+    }, { crossOrigin: 'anonymous' });
+
+    myCanvas.on('object:modified', function() { updateShirtCanvas(); });
+    myCanvas.on('object:moving', function() { updateShirtCanvas(); });
+    myCanvas.on('object:scaling', function() { updateShirtCanvas(); });
+    myCanvas.on('object:rotating', function() { updateShirtCanvas(); });
+    myCanvas.on('object:added', function() { updateShirtCanvas(); });
+
+    const addTextBtn = document.getElementById('add-text-btn');
+    if (addTextBtn) {
+        addTextBtn.addEventListener('click', function() {
+            const text = new fabric.IText('Type Here...', {
+                left: 100, top: 100, fontFamily: 'Arial', angle: 0,
+                fill: '#000000', scaleX: 1, scaleY: 1, fontWeight: '', hasRotatingPoint: true
+            });
+            myCanvas.add(text);
+            myCanvas.discardActiveObject();
+            myCanvas.getObjects().forEach(obj => { if (obj.type === 'i-text') myCanvas.bringToFront(obj); });
+            myCanvas.renderAll();
+            updateShirtCanvas();
+        });
+    }
+
+    const fontFamilyEl = document.getElementById('font-family');
+    if (fontFamilyEl) {
+        fontFamilyEl.addEventListener('change', function(e) {
+            WebFont.load({
+                google: { families: [e.target.value] },
+                active: function() {
+                    const activeObject = myCanvas.getActiveObject();
+                    if (activeObject && activeObject.type === 'i-text') {
+                        activeObject.set({ fontFamily: e.target.value });
+                        myCanvas.renderAll();
+                        updateShirtCanvas();
+                    }
+                }
+            });
+        });
+    }
+
+    const deleteBtn = document.getElementById('delete-btn');
+    if (deleteBtn) {
+        deleteBtn.addEventListener('click', function() {
+            const activeObject = myCanvas.getActiveObject();
+            if (activeObject && activeObject.type === 'image') {
+                activeObject.setSrc('', function() {
+                    myCanvas.discardActiveObject();
+                    myCanvas.renderAll();
+                    updateShirtCanvas();
+                });
+            } else if (activeObject) {
+                myCanvas.remove(activeObject);
+                myCanvas.renderAll();
+                updateShirtCanvas();
+            }
+        });
+    }
+
+    const fontSizeEl = document.getElementById('text-font-size');
+    if (fontSizeEl) {
+        fontSizeEl.addEventListener('input', function(e) {
+            const fontSize = parseInt(e.target.value, 10);
+            const label = document.getElementById('text-size-value-label');
+            if (label) label.innerHTML = fontSize;
+            const activeObject = myCanvas.getActiveObject();
+            if (activeObject && activeObject.type === 'i-text') {
+                activeObject.set({ fontSize: fontSize });
+                myCanvas.renderAll();
+                updateShirtCanvas();
+            }
+        });
+    }
+
+    const bgPicker = document.getElementById('bg-color-picker');
+    if (bgPicker) {
+        bgPicker.addEventListener('change', function(e) {
+            myCanvas.setBackgroundColor(e.target.value, myCanvas.renderAll.bind(myCanvas));
+            updateShirtCanvas();
+        });
+    }
+
+    const resetBgBtn = document.getElementById('reset-bg-btn');
+    if (resetBgBtn) {
+        resetBgBtn.addEventListener('click', function() {
+            myCanvas.backgroundColor = '';
+            myCanvas.renderAll();
+            updateShirtCanvas();
+        });
+    }
+
+    const textColorEl = document.getElementById('text-color-picker');
+    if (textColorEl) {
+        textColorEl.addEventListener('change', function(e) {
+            const activeObject = myCanvas.getActiveObject();
+            if (activeObject && activeObject.type === 'i-text') {
+                activeObject.set({ fill: e.target.value });
+                myCanvas.renderAll();
+                updateShirtCanvas();
+            }
+        });
+    }
+
+    initImageLibrarySidebar();
+}
+
+function updateShirtCanvas(src_swap, new_url) {
+    // Sync canvas snapshot to any overlay elements that exist on page
+    if (src_swap === 'src_swap' && new_url) {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = 512;
+            tempCanvas.height = 512;
+            tempCanvas.getContext('2d').drawImage(img, 0, 0, 512, 512);
+            const resizedDataUrl = tempCanvas.toDataURL();
+            const imageObject = myCanvas.getObjects().find(obj => obj.type === 'image');
+            if (!imageObject) return;
+            imageObject.set({ scaleX: 1, scaleY: 1, left: 0, top: 0 });
+            imageObject.setSrc(resizedDataUrl, function() {
+                myCanvas.renderAll();
+                resetZoomSlider();
+            }, { crossOrigin: 'anonymous' });
+        };
+        img.src = new_url;
+    }
+    // (overlay canvas syncing omitted - not needed for sandbox)
+}
+
+var originalImageScale = 1;
+
+function applyImageZoom(zoomPercent) {
+    if (!myCanvas) return;
+    const imageObject = myCanvas.getObjects().find(obj => obj.type === 'image');
+    if (!imageObject) return;
+    const canvasWidth = 512;
+    const canvasHeight = 512;
+    const zoomFactor = zoomPercent / 100;
+    const baseScale = Math.max(canvasWidth / imageObject.width, canvasHeight / imageObject.height);
+    const newScale = baseScale * zoomFactor;
+    const newWidth = imageObject.width * newScale;
+    const newHeight = imageObject.height * newScale;
+    imageObject.set({
+        scaleX: newScale, scaleY: newScale,
+        left: (canvasWidth - newWidth) / 2,
+        top: (canvasHeight - newHeight) / 2
+    });
+    myCanvas.sendToBack(imageObject);
+    myCanvas.renderAll();
+    updateShirtCanvas();
+}
+
+function resetZoomSlider() {
+    const zoomSlider = document.getElementById('image-zoom-slider');
+    const zoomLabel = document.getElementById('zoom-value-label');
+    if (zoomSlider) zoomSlider.value = 100;
+    if (zoomLabel) zoomLabel.innerHTML = '100%';
+}
+
+// IMAGE LIBRARY STATE
+
+const imageLibraryState = {
+    horizontal: {
+        popular: { images: [], currentPage: 0, hasMore: false, isLoading: false, totalCount: 0 }
+    },
+    modal: {
+        isOpen: false, currentTab: 'popular', isLoading: false, hasMore: true,
+        observer: null, loadedImages: { popular: [] }
+    },
+    config: {
+        horizontalInitialLoad: 10, horizontalBatchSize: 6,
+        modalBatchSize: 20, scrollTriggerThreshold: 200, debounceDelay: 150
+    }
+};
+
+function debounce(func, wait) {
+    let timeout;
+    return function executedFunction(...args) {
+        const later = () => { clearTimeout(timeout); func(...args); };
+        clearTimeout(timeout);
+        timeout = setTimeout(later, wait);
+    };
+}
+
+function selectImageForCanvas(imgSrc) {
+    if (!myCanvas) return;
+    fabric.Image.fromURL(imgSrc, function(img) {
+        if (!img || !img.width || !img.height) return;
+        const existingImage = myCanvas.getObjects().find(obj => obj.type === 'image');
+        if (existingImage) myCanvas.remove(existingImage);
+        const canvasWidth = 512;
+        const canvasHeight = 512;
+        const scale = Math.max(canvasWidth / img.width, canvasHeight / img.height);
+        img.set({
+            scaleX: scale, scaleY: scale,
+            left: (canvasWidth - img.width * scale) / 2,
+            top: (canvasHeight - img.height * scale) / 2,
+            selectable: true, hasControls: true, hasBorders: true
+        });
+        myCanvas.add(img);
+        myCanvas.sendToBack(img);
+        myCanvas.getObjects().forEach(obj => { if (obj.type === 'i-text') myCanvas.bringToFront(obj); });
+        myCanvas.renderAll();
+        updateShirtCanvas();
+        resetZoomSlider();
+    }, { crossOrigin: 'anonymous' });
+}
+
+function initImageLibrarySidebar() {
+    const tabs = document.querySelectorAll('.image-library-tab');
+    const panels = document.querySelectorAll('.image-library-panel');
+
+    tabs.forEach(tab => {
+        tab.addEventListener('click', function(e) {
+            e.preventDefault();
+            const targetTab = this.getAttribute('data-tab');
+            tabs.forEach(t => t.classList.remove('active'));
+            this.classList.add('active');
+            panels.forEach(panel => {
+                panel.classList.toggle('active', panel.getAttribute('data-tab') === targetTab);
+            });
+        });
+    });
+
+    // Sidebar grid click to select image
+    const sidebarGrids = document.querySelectorAll('.image-library-sidebar-grid');
+    sidebarGrids.forEach(grid => {
+        grid.addEventListener('click', function(e) {
+            const gridItem = e.target.closest('.image-library-item');
+            if (!gridItem) return;
+            const imgSrc = gridItem.getAttribute('data-src');
+            if (!imgSrc) return;
+            selectImageForCanvas(imgSrc);
+            document.querySelectorAll('.image-library-item').forEach(item => item.classList.remove('selected'));
+            gridItem.classList.add('selected');
+        });
+    });
+}
+
+function addImageToSidebarGrid(imgSrc, gridId, showDelete = false) {
+    const grid = document.getElementById(gridId);
+    if (!grid) return;
+
+    const emptyState = grid.querySelector('.image-library-empty');
+    if (emptyState) emptyState.remove();
+
+    const gridItem = document.createElement('div');
+    gridItem.className = 'image-library-item';
+    gridItem.setAttribute('data-src', imgSrc);
+
+    const img = document.createElement('img');
+    img.src = imgSrc;
+    img.alt = 'Image';
+    gridItem.appendChild(img);
+
+    if (showDelete) {
+        const deleteBtn = document.createElement('button');
+        deleteBtn.className = 'image-library-delete-btn';
+        deleteBtn.innerHTML = '×';
+        deleteBtn.title = 'Delete image';
+        deleteBtn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            showDeleteImageConfirmation(imgSrc, gridId, gridItem);
+        });
+        gridItem.appendChild(deleteBtn);
+    }
+
+    grid.insertBefore(gridItem, grid.firstChild);
+}
+
+function showDeleteImageConfirmation(imgSrc, gridId, gridItem) {
+    const overlay = document.createElement('div');
+    overlay.className = 'delete-image-overlay';
+    overlay.id = 'deleteImageOverlay';
+
+    const dialog = document.createElement('div');
+    dialog.className = 'delete-image-dialog';
+
+    const preview = document.createElement('div');
+    preview.className = 'delete-image-preview';
+    const previewImg = document.createElement('img');
+    previewImg.src = imgSrc;
+    previewImg.style.maxWidth = '120px';
+    previewImg.style.borderRadius = '8px';
+    preview.appendChild(previewImg);
+
+    const message = document.createElement('p');
+    message.innerHTML = 'Are you sure you want to delete this image?<br><small>This action cannot be undone.</small>';
+
+    const buttonContainer = document.createElement('div');
+    buttonContainer.className = 'delete-image-buttons';
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.className = 'delete-image-cancel-btn';
+    cancelBtn.textContent = 'Cancel';
+    cancelBtn.style.cssText = 'padding:8px 20px;border-radius:8px;border:2px solid #ccc;background:white;cursor:pointer;font-weight:600;';
+    cancelBtn.addEventListener('click', function() { document.body.removeChild(overlay); });
+
+    const confirmBtn = document.createElement('button');
+    confirmBtn.className = 'delete-image-confirm-btn';
+    confirmBtn.textContent = 'Delete';
+    confirmBtn.style.cssText = 'padding:8px 20px;border-radius:8px;border:none;background:#e74c3c;color:white;cursor:pointer;font-weight:600;';
+    confirmBtn.addEventListener('click', function() {
+        if (gridItem && gridItem.parentNode) gridItem.parentNode.removeChild(gridItem);
+        document.body.removeChild(overlay);
+        showToast('Image deleted', 'success', 2000);
+    });
+
+    buttonContainer.appendChild(cancelBtn);
+    buttonContainer.appendChild(confirmBtn);
+    dialog.appendChild(preview);
+    dialog.appendChild(message);
+    dialog.appendChild(buttonContainer);
+    overlay.appendChild(dialog);
+    overlay.addEventListener('click', function(e) { if (e.target === overlay) document.body.removeChild(overlay); });
+    document.body.appendChild(overlay);
+}

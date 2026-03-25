@@ -123,6 +123,8 @@ def ajax_process(file, backend_flag, job, data=False):
                     return run_overlay_pipeline(file, backend_flag, job)
                 case "save_recipe":
                     return save_recipe(file, backend_flag, job)
+                case "handle_get_store_images":
+                    return handle_get_store_images(file, backend_flag, job)
 
                 # ✅
                 case _:
@@ -1195,6 +1197,8 @@ def run_overlay_pipeline(file, backend_flag, job):
     import base64 as _b64
     from image_overlay import render_mockup
 
+
+    print("file:", file)
     sku = file.get('sku', '').strip()
     image_url = file.get('image_url', '').strip()
     if not sku or not image_url:
@@ -1397,6 +1401,8 @@ def run_overlay_pipeline(file, backend_flag, job):
                 print_opacity=print_opacity,
                 design_aspect_wh=prodigi_print_wh
             )
+
+        print("Mockup_bgr:", mockup_bgr)
     except Exception as e:
         return ajax_responses(False, f"render_mockup failed: {e}", {}, backend_flag, job)
 
@@ -1490,3 +1496,39 @@ def save_recipe(file, backend_flag, job):
         json.dump(recipe, f, indent=2)
 
     return ajax_responses(True, f"Recipe saved for {sku}", {}, backend_flag, job)
+
+
+# =============================================================================
+# DESIGN STUDIO - Image Library
+# Returns hardcoded image lists (no DB/MinIO needed in sandbox)
+# =============================================================================
+
+DESIGN_STUDIO_POPULAR_IMAGES = [
+    '/static/images/websiteImages/boat.png',
+    '/static/images/websiteImages/hippy.png',
+    '/static/images/websiteImages/vr.png',
+    '/static/images/websiteImages/plane.png',
+    '/static/images/websiteImages/kayak.png',
+    '/static/images/websiteImages/empoweredWoman.png',
+    '/static/images/websiteImages/synthwave.png',
+    '/static/images/websiteImages/vintage.png',
+    '/static/images/websiteImages/ramen.png',
+    '/static/images/websiteImages/cuppa.png',
+    '/static/images/websiteImages/island.png',
+    '/static/images/websiteImages/aiparel_logo.png',
+]
+
+def handle_get_store_images(file, backend_flag, job):
+    """
+    Returns hardcoded popular image list for the design studio image library.
+    In production this queries MongoDB/MinIO; here we just return a static list.
+    """
+    skip = int(file.get('skip', 0))
+    limit = int(file.get('limit', len(DESIGN_STUDIO_POPULAR_IMAGES)))
+    batch = DESIGN_STUDIO_POPULAR_IMAGES[skip:skip + limit]
+    has_more = (skip + limit) < len(DESIGN_STUDIO_POPULAR_IMAGES)
+    return ajax_responses(True, "ok", {
+        "store_image_urls": batch,
+        "total_count": len(DESIGN_STUDIO_POPULAR_IMAGES),
+        "has_more": has_more
+    }, backend_flag, job)

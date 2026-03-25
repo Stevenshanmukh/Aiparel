@@ -59,6 +59,12 @@ function loadPage(page) {
             loadRecipeBuilder(titleContent, metaContent);
             break;
 
+        case 'design_studio':
+            titleContent = 'Design Studio';
+            metaContent = 'Canvas editor for designing with image libraries';
+            loadDesignStudioPage(titleContent, metaContent);
+            break;
+
         default:
             titleContent = 'Sandbox - Mockup Development';
             metaContent = 'Sandbox environment for mockup creation development';
@@ -123,6 +129,15 @@ function loadSandboxHome(titleContent, metaContent) {
         innerHTML: 'Open Recipe Builder',
         style: 'padding: 15px 30px; font-size: 1.1em; background: #28a745; color: white; border: none; border-radius: 8px; cursor: pointer;',
         onclick: function() { navigate('recipe_builder'); }
+    });
+
+    // Design Studio shortcut
+    const designSection = div(mainWrapper, { style: 'text-align: center; margin: 20px 0;' });
+    button(designSection, {
+        class: 'action-button-leaf',
+        innerHTML: 'Open Design Studio',
+        style: 'padding: 15px 30px; font-size: 1.1em; background: #6f42c1; color: white; border: none; border-radius: 8px; cursor: pointer;',
+        onclick: function() { navigate('design_studio'); }
     });
 
     // Info section
@@ -1121,4 +1136,155 @@ function rb_saveRecipe(saveBtn) {
             saveBtn.innerHTML = 'Looks good — Save Recipe';
             alert('Save failed.');
         });
+}
+
+
+// ============================================================================
+// DESIGN STUDIO PAGE
+// ============================================================================
+
+async function loadDesignStudioPage(titleContent, metaContent) {
+    localStorage.setItem('currentPage', 'design_studio');
+    startOffAPage(titleContent, metaContent);
+    const centeredBlockMain = document.getElementById('centered_block');
+
+    const wrapper = div(centeredBlockMain, { class: 'design-studio-wrapper' });
+
+    const headerSection = div(wrapper, { class: 'main-header-card' });
+    h1(headerSection, { innerHTML: 'Design Studio', class: 'main-header-title' });
+    p(headerSection, { innerHTML: 'Create designs using the image library and canvas editor', class: 'main-header-subtitle' });
+
+    // Hardcoded image lists (no image gen or upload needed)
+    const popularImages = [
+        '/static/images/websiteImages/boat.png',
+        '/static/images/websiteImages/hippy.png',
+        '/static/images/websiteImages/vr.png',
+        '/static/images/websiteImages/plane.png',
+        '/static/images/websiteImages/kayak.png',
+        '/static/images/websiteImages/empoweredWoman.png',
+        '/static/images/websiteImages/synthwave.png',
+        '/static/images/websiteImages/vintage.png',
+        '/static/images/websiteImages/ramen.png',
+        '/static/images/websiteImages/cuppa.png',
+        '/static/images/websiteImages/island.png',
+        '/static/images/websiteImages/aiparel_logo.png'
+    ];
+
+    const centeredBlock = div(wrapper, { id: 'generate_section' });
+
+    // DESIGN CONTAINER - three-column editor layout
+    const designContainer = div(centeredBlock, { class: 'editor-workspace' });
+
+    // LEFT SIDEBAR - Image Library
+    const productContainer = div(designContainer, { class: 'editor-sidebar-left', id: 'products-container' });
+    const sidebarLibrary = div(productContainer, { class: 'image-library-sidebar' });
+    const sidebarTabs = div(sidebarLibrary, { class: 'image-library-tabs' });
+    button(sidebarTabs, { class: 'image-library-tab active', 'data-tab': 'popular', innerHTML: 'Popular' });
+
+    const sidebarPopPanel = div(sidebarLibrary, { class: 'image-library-panel active', id: 'popular-panel-sidebar', 'data-tab': 'popular' });
+    const sidebarPopGrid = div(sidebarPopPanel, { class: 'image-library-sidebar-grid', id: 'popular-image-grid-sidebar' });
+    popularImages.forEach((src, index) => {
+        const gridItem = div(sidebarPopGrid, { class: 'image-library-item', 'data-src': src });
+        const imgEl = document.createElement('img');
+        imgEl.src = src;
+        imgEl.alt = `Popular ${index + 1}`;
+        gridItem.appendChild(imgEl);
+    });
+
+    // CENTER - Canvas Area
+    const canvasContainerMain = div(designContainer, { class: 'editor-canvas-area', id: 'canvas-container-main' });
+    const canvasToolbar = div(canvasContainerMain, { class: 'editor-canvas-toolbar' });
+    p(canvasToolbar, {
+        class: 'editor-canvas-description',
+        id: 'designStudioDescription',
+        innerHTML: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg> Drag, resize and customize your design',
+        style: 'color:white; margin:0; font-size:0.85rem;'
+    });
+
+    const canvasContainer = div(canvasContainerMain, { class: 'editor-canvas-wrapper' });
+
+    // Hidden inputs for product selection compatibility
+    const createProductForm = form(canvasContainerMain, { name: 'createItemForm', id: 'createItemForm', style: 'display:none;' });
+    div(createProductForm, { id: 'productSelectionContainer', class: 'editor-product-selection' });
+    div(createProductForm, { id: 'dynamicDropdownsContainer', class: 'editor-attributes' });
+    div(createProductForm, { id: 'productMessage', class: 'createItemMessages' });
+
+    // RIGHT SIDEBAR - Tools & Properties
+    const toolsContainer = div(designContainer, { class: 'editor-sidebar-right' });
+    const toolsHeader = div(toolsContainer, { class: 'editor-sidebar-header' });
+    h3(toolsHeader, { innerHTML: 'Properties', class: 'editor-sidebar-title' });
+
+    const toolsPanel = div(toolsContainer, { class: 'editor-tools-panel' });
+
+    // Background Section
+    const backgroundSection = div(toolsPanel, { class: 'editor-tool-section' });
+    div(backgroundSection, { class: 'editor-tool-section-title', innerHTML: 'BACKGROUND COLOR' });
+    const backgroundTool = div(backgroundSection, { class: 'editor-tool-control', id: 'backgroundTool' });
+    input(backgroundTool, { type: 'color', id: 'bg-color-picker', class: 'editor-color-picker', value: '#f0f0f0', title: 'Change Background Color' });
+    const resetBgDiv = div(backgroundSection, { class: 'editor-tool-control' });
+    button(resetBgDiv, { class: 'editor-tool-btn editor-tool-btn-full', id: 'reset-bg-btn', title: 'Reset Background', innerHTML: 'Transparent' });
+
+    // Text Section
+    const textSection = div(toolsPanel, { class: 'editor-tool-section' });
+    div(textSection, { class: 'editor-tool-section-title', innerHTML: 'TEXT' });
+    const addTextButton = div(textSection, { class: 'editor-tool-control', id: 'addTextButton' });
+    button(addTextButton, { class: 'editor-tool-btn editor-tool-btn-full', id: 'add-text-btn', title: 'Add Text', innerHTML: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 7 4 4 20 4 20 7"></polyline><line x1="9" y1="20" x2="15" y2="20"></line><line x1="12" y1="4" x2="12" y2="20"></line></svg> Add Text' });
+
+    const fontOptions = {
+        "Alfa Slab One": "Alfa Slab One", "Amatic SC": "Amatic SC", "Bebas Neue": "Bebas Neue",
+        "Bungee": "Bungee", "Cinzel": "Cinzel", "Dancing Script": "Dancing Script",
+        "Indie Flower": "Indie Flower", "Luckiest Guy": "Luckiest Guy", "Monoton": "Monoton",
+        "Orbitron": "Orbitron", "Permanent Marker": "Permanent Marker", "Press Start 2P": "Press Start 2P",
+        "Roboto": "Roboto", "Rock Salt": "Rock Salt", "Sofia": "Sofia",
+        "Tangerine": "Tangerine", "Ultra": "Ultra", "Yellowtail": "Yellowtail"
+    };
+
+    const fontFamilyDiv = div(textSection, { class: 'editor-tool-control', id: 'fontFamilyDiv' });
+    createSelectWithOptions(fontFamilyDiv, { id: 'font-family', name: 'font-family' }, fontOptions, 'Font', 'Choose', 'fonts');
+
+    const textColorPickerDiv = div(textSection, { class: 'editor-tool-control', id: 'textColorPickerDiv' });
+    div(textColorPickerDiv, { class: 'editor-tool-label', innerHTML: 'TEXT COLOR' });
+    input(textColorPickerDiv, { type: 'color', id: 'text-color-picker', class: 'editor-color-picker', value: '#000000' });
+
+    const textFontSizeDiv = div(textSection, { class: 'editor-tool-control', id: 'textFontSizeDiv' });
+    div(textFontSizeDiv, { class: 'editor-tool-label', innerHTML: 'TEXT SIZE' });
+    input(textFontSizeDiv, { type: 'range', id: 'text-font-size', class: 'editor-slider', min: '10', max: '100', value: '20', style: 'width: 100%;' });
+    div(textFontSizeDiv, { id: 'text-size-value-label', class: 'editor-slider-value', innerHTML: '20' });
+
+    // Image Zoom Section
+    const zoomSection = div(toolsPanel, { class: 'editor-tool-section' });
+    div(zoomSection, { class: 'editor-tool-section-title', innerHTML: 'IMAGE ZOOM' });
+    const imageZoomDiv = div(zoomSection, { class: 'editor-tool-control', id: 'imageZoomDiv' });
+    const zoomSlider = input(imageZoomDiv, { type: 'range', id: 'image-zoom-slider', class: 'editor-slider', min: '50', max: '200', value: '100', step: '5' });
+    div(imageZoomDiv, { id: 'zoom-value-label', class: 'editor-slider-value', innerHTML: '100%' });
+    const zoomResetDiv = div(zoomSection, { class: 'editor-tool-control', id: 'zoomResetDiv' });
+    const resetZoomBtn = button(zoomResetDiv, { class: 'editor-tool-btn editor-tool-btn-full', id: 'reset-zoom-btn', innerHTML: 'Reset Zoom' });
+    zoomSlider.addEventListener('input', function(e) {
+        const zoomPercent = parseInt(e.target.value);
+        document.getElementById('zoom-value-label').innerHTML = zoomPercent + '%';
+        applyImageZoom(zoomPercent);
+    });
+    resetZoomBtn.addEventListener('click', function() {
+        document.getElementById('image-zoom-slider').value = 100;
+        document.getElementById('zoom-value-label').innerHTML = '100%';
+        applyImageZoom(100);
+    });
+
+    // Delete Section
+    const deleteSection = div(toolsPanel, { class: 'editor-tool-section' });
+    const deleteObjectDiv = div(deleteSection, { class: 'editor-tool-control', id: 'deleteObjectDiv' });
+    button(deleteObjectDiv, { class: 'editor-tool-btn editor-tool-btn-full editor-tool-btn-danger', id: 'delete-btn', title: 'Delete Selected Object', innerHTML: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg> Delete' });
+
+    // Hidden fields for canvas data
+    const compiledOrderDataDiv = div(canvasContainerMain, { id: 'generatedImagesrcDiv' });
+    input(compiledOrderDataDiv, { type: 'text', name: 'generatedImagesrc', id: 'generatedImagesrc', style: 'display: none;', value: '' });
+    input(compiledOrderDataDiv, { type: 'text', name: 'dataUrlHidden', id: 'dataUrlHidden', style: 'display: none;', value: '' });
+    input(canvasContainerMain, { type: 'hidden', id: 'selected-shirt-style', name: 'selectedShirtStyle', value: 'centered-btn' });
+
+    // CANVAS ELEMENT
+    canvas(canvasContainer, { id: 'c' });
+    build_canvas([512, 512], 'transparent', popularImages[0]);
+
+    // Initialize sidebar image selection
+    initImageLibrarySidebar();
 }
