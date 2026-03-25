@@ -1,19 +1,13 @@
 
 from flask import request, jsonify, stream_with_context
-#from prodigi import sort_product_sizes
-from cryptography.fernet import Fernet
-#from prodigi import Prodigi
 from dotenv import load_dotenv
 from datetime import datetime, timezone
 from urllib.parse import urlparse
 import traceback
-import requests
 import hashlib
 import socket
 import random
-import resend
 import string
-import stripe
 import base64
 import gevent
 import pytz
@@ -22,60 +16,11 @@ import json
 import sys
 import re
 import os
-from openai import OpenAI
 sys.stdout.flush()
-
-ALERT_COOLDOWN_SECONDS = 60
-_last_alert_sent = {}
-
-def should_send_alert(key: str):
-    now = time.time()
-    last = _last_alert_sent.get(key, 0)
-    if now - last > ALERT_COOLDOWN_SECONDS:
-        _last_alert_sent[key] = now
-        return True
-    return False
 
 client_streams = {}  # task_id: {"done": False, "data": None, "start_time": time.time()}
 
 load_dotenv()
-
-# AIPAREL
-YOUR_DOMAIN = os.getenv('YOUR_DOMAIN')
-beginning_live = os.getenv('BEGINNING_LIVE')
-
-# SCHEDULER AND ENCRYPTION
-AIPAREL_USER_KEY = os.getenv('AIPAREL_USER_KEY')
-
-# RESEND API
-resend.api_key = os.getenv("RESEND_API_KEY")
-sender_email = os.getenv("SUPPORT_EMAIL")
-
-# STRIPE API
-stripe_keys = {
-    'secret_key': os.getenv('STRIPE_SECRET_KEY'),
-    'publishable_key': os.getenv('STRIPE_PUBLISHABLE_KEY'),
-    'stripe_endpoint_secret': os.getenv('STRIPE_ENDPOINT_SECRET')
-}
-stripe.api_version = '2023-10-16'
-
-# OMNEXUS API
-OMNEXUS_URL = os.getenv("OMNEXUS_URL")
-OMNEXUS_KEY = os.getenv("OMNEXUS_KEY")
-
-# RECAPTCHA
-RECAPTCHA_SECRET_KEY = os.getenv('RECAPTCHA_SECRET_KEY')
-RECAPTCHA_URL = os.getenv("RECAPTCHA_URL")
-
-# OPENAI MODERATION
-OPENAI_API_KEY = os.getenv("OPEN_AI_KEY")
-
-# PRODIGI
-prodigi_key = os.getenv("PRODIGI_API_KEY")
-PRODIGI_URL_START = os.getenv("PRODIGI_URL_START")
-PRODIGI_URL_START_QUOTES = os.getenv("PRODIGI_URL_START_QUOTES")
-
-model_choices = ['dall-e-3', 'imagen-3.0-generate-002']
 
 email_pattern = r"^[^\s@]+@[^\s@]+\.[^\s@]+$"
 
@@ -212,9 +157,11 @@ def ajax_responses(success, message, payload, backend_flag, job, logging_data=No
                     return jsonify(base_response), 200 if success else 400
                 case 'save_recipe':
                     return jsonify(base_response), 200 if success else 400
+                case 'handle_get_store_images':
+                    return jsonify(base_response), 200 if success else 400
 
                 case _:
-                    return jsonify(base_response), 400
+                    return jsonify(base_response), 200 if success else 400
 
         case 'single_file':
             match job:
@@ -241,63 +188,6 @@ def ajax_responses(success, message, payload, backend_flag, job, logging_data=No
 
 
 
-# $$$$$$$$$$$$$$$$$$$$$$$ OMNEXUS $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
-# $$$$$$$$$$$$$$$$$$$$$$$ OMNEXUS $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
-
-
-def omnexus_request(namespace, endpoint, params=None, files=None, method="POST"):
-
-    #General function to interact with Omnexus API.
-
-    #:param namespace: The namespace ('minio', 'mongo', 'ai').
-    #:param endpoint: The specific endpoint within the namespace.
-    #:param params: Dictionary of parameters for the request.
-    #:param files: Dictionary or list of files to upload (for MinIO actions).
-    #:param method: HTTP method ('POST' only).
-    #:return: Dictionary with API response.
-
-    if files:
-        # Base data payload
-        data = {
-            "api_key": OMNEXUS_KEY,
-            "namespace": namespace,
-            "endpoint": endpoint,
-        }
-        if params:
-            data.update(params)
-
-        response = requests.post(OMNEXUS_URL, files=files, data=data)
-
-    else:
-        data = {
-            "api_key": OMNEXUS_KEY,
-            "namespace": namespace,
-            "endpoint": endpoint,
-            "params": params or {}
-        }
-        response = requests.post(OMNEXUS_URL, json=data)
-
-    try:
-
-        # Attempt to parse JSON response
-        return response.json()
-
-    except requests.exceptions.JSONDecodeError:
-        return ajax_responses(False, f'Omnexus Invalid JSON response: {response.text}', {}, False, False, {"logging_message": f'omnexus_request function: Omnexus Invalid JSON response - {response.text}'})
-
-    except requests.exceptions.RequestException as e:
-        print('OMNEXUS FAILURE')
-        return ajax_responses(False, f"Request failed: {str(e)}", {}, False, False, {"logging_message": f"CRITICAL! omnexus_request function: Omnexus Request failed: {str(e)}", "namespace": namespace, "endpoint": endpoint}, True)
-
-
-def verify_recaptcha(token):
-    # Verify reCAPTCHA token with Google
-    response = requests.post(RECAPTCHA_URL, data={
-        "secret": RECAPTCHA_SECRET_KEY,
-        "response": token
-    })
-    result = response.json()
-    return result.get("success", False)
 
 
 # $$$$$$$$$$$$$$$$$$$$$$$ YOUR FUNCTIONS $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
@@ -316,170 +206,10 @@ def verify_recaptcha(token):
 
 def calculate_product_price_v2(file, backend_flag, job):
     """
-    New endpoint for calculating product prices with the new product catalog structure.
-    Expects:
-    - variantSku: the specific variant SKU for Prodigi
-    - country: destination country code
-    - quantity: number of copies
-    - attributes: dict of ALL product attributes (size, color, and any other attributes)
+    Hardcoded price stub for sandbox testing — no Prodigi API calls.
+    Always returns $29.99 USD so the catalog and add-to-cart flow can be tested.
     """
-    print("GETTING HERE")
-    variant_sku = file.get('variantSku')
-    country = file.get('country')
-    quantity = file.get('quantity', 1)
-    attributes = file.get('attributes', {})
-    print_areas = file.get('printAreas', {})
-    partner_store = file.get('theStore', '')
-
-    print(f"Calculating price for SKU: {variant_sku}")
-    print(f"Country: {country}, Quantity: {quantity}")
-    print(f"Attributes: {attributes}")
-    print(f"Print Areas: {print_areas}")
-
-    # Call Prodigi API with dynamic attributes
-    # We'll pass the attributes dict and print areas
-    try:
-        # Build the package for Prodigi quote
-        # package = [sku, shippingMethod, destinationCountryCode, currencyCode, copies, attributes_dict, print_areas]
-        package = [variant_sku, 'BUDGET', country, 'USD', quantity, attributes, print_areas]
-
-        result = get_quotes_with_attributes(package, partner_store)
-
-        if result == 'Not Available':
-            response = 'Not Available'
-        else:
-            response, _, _, _, _, _ = result
-
-        if (response == 'Not Available'):
-            # Try STANDARD shipping
-            package[1] = 'STANDARD'
-            result2 = get_quotes_with_attributes(package, partner_store)
-
-            if result2 == 'Not Available':
-                response2 = 'Not Available'
-            else:
-                response2, _, _, _, _, _ = result2
-
-            if (response2 == 'Not Available'):
-                return ajax_responses(True, "not_available", {"quote": response2}, backend_flag, job, {"logging_message": 'calculate_product_price_v2 function: product price was not available for Budget or Standard and response sent to frontend'})
-            else:
-                if isinstance(response2, list) and len(response2) > 1:
-                    response2 = [item for item in response2 if item[1] != 'USD']
-                price_data = response2[0] if (isinstance(response2, list) and len(response2) > 0) else response2
-                return ajax_responses(True, "Price Received", {"quote": price_data}, backend_flag, job, {"logging_message": 'calculate_product_price_v2 function: product price was not available for Budget, but Standard was available and response sent to frontend'})
-        else:
-            if isinstance(response, list) and len(response) > 1:
-                response = [item for item in response if item[1] != 'USD']
-            price_data = response[0] if (isinstance(response, list) and len(response) > 0) else response
-            return ajax_responses(True, "Price Received", {"quote": price_data}, backend_flag, job, {"logging_message": 'calculate_product_price_v2 function: product price was available for Budget and response sent to frontend'})
-
-    except Exception as e:
-        print(f"Error calculating price: {e}")
-        traceback.print_exc()
-        return ajax_responses(False, "error", {"error": str(e)}, backend_flag, job, {"logging_message": 'CRITICAL! calculate_product_price_v2 function: product price functionality failed', "error": f"Error: {str(e)}"}, True)
-
-
-def get_quotes_with_attributes(package, partner_store):
-    """
-    Modified quote function that accepts attributes as a dictionary.
-    package = [sku, shippingMethod, destinationCountryCode, currencyCode, copies, attributes_dict, print_areas]
-    """
-    from prodigi import post_to_Prodigi, add_profit_to_total, convert_currency_to_destination_country
-    sku = package[0]
-    shippingMethod = package[1]
-    destinationCountryCode = package[2]
-    currencyCode = package[3]
-    copies = int(package[4])
-    attributes = package[5] if len(package) > 5 else {}
-    print_areas = package[6] if len(package) > 6 else {}
-
-    print('='*80)
-    print('PRODIGI API REQUEST - DETAILED DEBUG')
-    print('='*80)
-    print(f'SKU: {sku}')
-    print(f'Shipping: {shippingMethod}')
-    print(f'Country: {destinationCountryCode}')
-    print(f'Currency: {currencyCode}')
-    print(f'Copies: {copies}')
-    print(f'Attributes: {attributes}')
-    print(f'Attributes Type: {type(attributes)}')
-    print(f'Print Areas: {print_areas}')
-
-    # Filter out non-Prodigi attributes (gender, size values like 'mens'/'womens' are display-only)
-    # Only include attributes that Prodigi actually recognizes
-    prodigi_attributes = {}
-
-    # If attributes contain values like 'mens', 'womens' for size, or just 'gender', skip them
-    # These are display attributes, not Prodigi API attributes
-    for key, value in attributes.items():
-        # Skip display-only attributes
-        if key in ['gender'] or value in ['mens', 'womens']:
-            print(f'  Skipping display-only attribute: {key}={value}')
-            continue
-        prodigi_attributes[key] = value
-
-    print(f'Filtered Prodigi attributes: {prodigi_attributes}')
-
-    # Build assets array from print areas
-    assets = []
-    if print_areas:
-        for print_area_name in print_areas.keys():
-            assets.append({"printArea": print_area_name})
-    else:
-        # Default to 'front' if no print areas specified
-        assets.append({"printArea": "front"})
-
-    print(f'Assets (print areas): {assets}')
-
-    # Build payload with filtered attributes
-    item_data = {
-        "sku": sku,
-        "copies": copies,
-        "assets": assets
-    }
-
-    # Only include attributes if there are any valid Prodigi attributes
-    if prodigi_attributes:
-        item_data["attributes"] = prodigi_attributes
-
-    payload = {
-        "destinationCountryCode": destinationCountryCode,
-        "currencyCode": currencyCode,
-        "items": [item_data]
-    }
-
-    print('\n--- FULL PAYLOAD BEING SENT TO PRODIGI ---')
-    import json as json_module
-    print(json_module.dumps(payload, indent=2))
-    print('--- END PAYLOAD ---\n')
-
-
-    print(f'Sending POST request to: {PRODIGI_URL_START_QUOTES}')
-    response = post_to_Prodigi(prodigi_key, PRODIGI_URL_START_QUOTES, payload)
-    print(f'\n--- PRODIGI RESPONSE ---')
-    print(f'Response status code: {response.status_code}')
-    print(f'Response headers: {dict(response.headers)}')
-
-    theResponseData = response.json()
-    print(f'\n--- FULL RESPONSE DATA FROM PRODIGI ---')
-    print(json_module.dumps(theResponseData, indent=2))
-    print('--- END RESPONSE ---\n')
-
-    if theResponseData.get('outcome') == 'NotAvailable':
-        print('NOT AVAILABLE - NotAvailable')
-        return 'Not Available'
-    elif theResponseData.get('outcome') == 'ValidationFailed':
-        print('NOT AVAILABLE - ValidationFailed')
-        return 'Not Available'
-    else:
-        # Extract total cost from Prodigi response (without profit)
-        total_without_profit_and_with_shipping = float(theResponseData['quotes'][0]['costSummary']['totalCost']['amount'])
-
-        total_price_and_currency_type, aiparel_application_fee, partner_payout, aiparel_net = add_profit_to_total(theResponseData, destinationCountryCode, partner_store=partner_store)
-        print(f'Total price: {total_price_and_currency_type}')
-        destination_prices_and_currencies = convert_currency_to_destination_country(total_price_and_currency_type, destinationCountryCode)
-        print(f'Converted prices: {destination_prices_and_currencies}')
-        return destination_prices_and_currencies, total_price_and_currency_type, aiparel_application_fee, partner_payout, aiparel_net, total_without_profit_and_with_shipping
+    return ajax_responses(True, "Price Received", {"quote": [29.99, "USD"]}, backend_flag, job)
 
 
 def generate_unique_filename():
@@ -495,26 +225,12 @@ def convert_dataURL_to_base64(dataURL):
     return base64_data
 
 
-def upload_image_to_minio(image_bytes, bucket, file_name):
-
-    files = {"file": (file_name, image_bytes)}
-    response = omnexus_request("minio", "upload_anything", {
-        "bucket": bucket,
-        "filename": file_name
-    }, files=files)
-
-    if not response.get("success"):
-        return False
-
-    return True
-
-
 def save_data_url(file, backend_flag, job):
-
-    #print('FILE', file)
-    print('zzzzzzzz', file.get('productList'))
-
-    dataURL = file.get('dataUrlHidden')
+    """
+    Sandbox stub — skips MinIO upload and echoes the dataURL back as the image_url.
+    In production this uploads to MinIO and returns a CDN URL.
+    """
+    dataURL = file.get('dataUrlHidden', '')
     category = file.get('productList')
     subcategory = file.get('subProductList')
     item = file.get('itemList')
@@ -531,61 +247,24 @@ def save_data_url(file, backend_flag, job):
     design_category = file.get('designCategory', '')
     design_owner_country = file.get('designOwnerCountry', '')
 
-    # New: Get attributes as JSON string and parse it
     attributes_json = file.get('prodigiAttributes')
-    print('AttributesJSON: ', attributes_json)
-    if attributes_json:
-        try:
-            attributes = json.loads(attributes_json)
-            print('Attributes: ', attributes)
-        except:
-            attributes = {}
-    else:
-        # Fallback to old format for backwards compatibility
-        attributes = {
-            'color': file.get('colorList'),
-            'size': file.get('sizeList')
-        }
+    try:
+        attributes = json.loads(attributes_json) if attributes_json else {}
+    except Exception:
+        attributes = {}
 
-    # Get print areas and print area sizes
-    print_areas_json = file.get('printAreas')
-    print_area_sizes_json = file.get('printAreaSizes')
-    print('PrintAreasJSON: ', print_areas_json)
-    print('PrintAreaSizesJSON: ', print_area_sizes_json)
-
-    if print_areas_json:
-        try:
-            print_areas = json.loads(print_areas_json)
-        except:
-            print_areas = {}
-    else:
+    try:
+        print_areas = json.loads(file.get('printAreas') or '{}')
+    except Exception:
         print_areas = {}
 
-    if print_area_sizes_json:
-        try:
-            print_area_sizes = json.loads(print_area_sizes_json)
-        except:
-            print_area_sizes = {}
-    else:
+    try:
+        print_area_sizes = json.loads(file.get('printAreaSizes') or '{}')
+    except Exception:
         print_area_sizes = {}
 
-    # Check if dataURL is already a URL (from storefront) or a base64 data URL (from canvas)
-    if dataURL.startswith('http://') or dataURL.startswith('https://'):
-        # Storefront image - already a URL, use it directly
-        image_url = dataURL
-        print('Using existing image URL from storefront:', image_url)
-    else:
-        # Canvas data URL - needs to be converted and uploaded
-        base64_data = convert_dataURL_to_base64(dataURL)
-        image_bytes = base64.b64decode(base64_data)
-        file_name = generate_unique_filename()
-        bucket = 'public-generated-images'
-
-        upload_response = upload_image_to_minio(image_bytes, bucket, file_name)
-        if not upload_response:
-            return ajax_responses(False, 'save_data_url', {}, backend_flag, job, {"logging_message": 'save_data_url function: Unable to save image'})
-
-        image_url = "https://nublings.com/public-generated-images/" + file_name
+    # Use the dataURL directly as the image URL (no upload needed in sandbox)
+    image_url = dataURL
 
     return ajax_responses(
         True,
@@ -613,7 +292,6 @@ def save_data_url(file, backend_flag, job):
         },
         backend_flag,
         job,
-        {"logging_message": 'save_data_url function: Image saved'}
     )
 
 
@@ -631,31 +309,6 @@ def save_data_url(file, backend_flag, job):
 # =============================================================================
 
 
-def send_alert_email(email_body):
-    try:
-        subject = "Aiparel Alert"
-
-        body_text = email_body
-        # Use a verified sender email
-        response = resend.Emails.send({
-            "from": sender_email,
-            "to": ['morgan@thinkbubble.io'],
-            "subject": subject,
-            "text": body_text
-        })
-
-        if response and "id" in response:
-            print("✅ Alert email sent via Resend.")
-            return True
-        else:
-            print("❌ Resend API did not return expected response.")
-            print("🔎 Full Response:", response)
-            return False
-
-    except Exception as e:
-        print("❌ Exception occurred during order confirmation email flow:")
-        traceback.print_exc()
-        return False
 
 # $$$$$$$$$$$$$$$$$$$$$$$ SUPPORT FUNCTIONS $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
 # $$$$$$$$$$$$$$$$$$$$$$$ SUPPORT FUNCTIONS $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
@@ -824,7 +477,7 @@ def get_pending_skus(file, backend_flag, job):
         return ajax_responses(False, f"Error: {e}", {}, backend_flag, job)
 
 
-SYNTHWAVE_PATH = os.path.join(os.path.dirname(__file__), 'static', 'images', 'synthwave.png')
+SYNTHWAVE_PATH = os.path.join(os.path.dirname(__file__), 'static', 'images', 'websiteImages', 'synthwave.png')
 
 
 def _order_points(pts):

@@ -6,9 +6,8 @@ from flask import Response
 from summit import *
 from dotenv import load_dotenv
 import time
-from prodigi import prep_numbers_for_stripe
-from prodigi import convert_currency_to_destination_country
 from summit import generate_random_session_key
+import stripe
 import urllib.parse
 import threading
 
