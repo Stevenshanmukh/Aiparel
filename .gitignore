@@ -17,3 +17,6 @@ __pycache__/
 /library/ 
 
 /share/ 
+
+# Local changelog (not published)
+CHANGES.md

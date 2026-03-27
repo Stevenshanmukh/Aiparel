@@ -18,13 +18,13 @@
     <script data-static="true" src="https://ajax.googleapis.com/ajax/libs/webfont/1.6.26/webfont.js"></script>
 
     <!-- Link to Summit CSS - Elements -->
-    <link  data-static="true" rel="stylesheet" href="/static/css/summit.css?v=20260226b">
+    <link  data-static="true" rel="stylesheet" href="/static/css/summit.css?v=20260326e">
 
     <!-- Link to Summit JavaScript - Elements and Built-In -->
-    <script  data-static="true" src="/static/js/summit.js"></script>
+    <script  data-static="true" src="/static/js/summit.js?v=20260326c"></script>
     
     <!-- Link to your custom JavaScript file -->
-    <script  data-static="true" src="/static/js/project.js"></script>
+    <script  data-static="true" src="/static/js/project.js?v=20260326c"></script>
     
     <!-- Link to your custom Ajax Handling JavaScript file -->
     <script  data-static="true" src="/static/js/summit_ajax.js"></script>
@@ -43,7 +43,13 @@
         <noscript><img height="1" width="1" style="display:none"
         src="https://www.facebook.com/tr?id=1851780582433141&ev=PageView&noscript=1"
         /></noscript>
-    <script data-static="true" src="https://www.google.com/recaptcha/api.js?render=6LfM0ScoAAAAADPWEnSkTehzaAr9ALxfWzDrGZb2"></script>
+    <script data-static="true">
+    if (location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+        var s = document.createElement('script');
+        s.src = 'https://www.google.com/recaptcha/api.js?render=6LfM0ScoAAAAADPWEnSkTehzaAr9ALxfWzDrGZb2';
+        document.head.appendChild(s);
+    }
+    </script>
     
     <!-- Include fabric for canvas -->
     <script data-static="true", src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.0/fabric.min.js"></script>

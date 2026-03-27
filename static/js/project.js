@@ -1140,21 +1140,16 @@ function rb_saveRecipe(saveBtn) {
 
 
 // ============================================================================
-// DESIGN STUDIO PAGE
+// DESIGN STUDIO PAGE - Canva-Style Editor
 // ============================================================================
+
+var _dsUploadedImages = [];
 
 async function loadDesignStudioPage(titleContent, metaContent) {
     localStorage.setItem('currentPage', 'design_studio');
     startOffAPage(titleContent, metaContent);
-    const centeredBlockMain = document.getElementById('centered_block');
+    const root = document.getElementById('centered_block');
 
-    const wrapper = div(centeredBlockMain, { class: 'design-studio-wrapper' });
-
-    const headerSection = div(wrapper, { class: 'main-header-card' });
-    h1(headerSection, { innerHTML: 'Design Studio', class: 'main-header-title' });
-    p(headerSection, { innerHTML: 'Create designs using the image library and canvas editor', class: 'main-header-subtitle' });
-
-    // Hardcoded image lists (no image gen or upload needed)
     const popularImages = [
         '/static/images/websiteImages/boat.png',
         '/static/images/websiteImages/hippy.png',
@@ -1170,121 +1165,659 @@ async function loadDesignStudioPage(titleContent, metaContent) {
         '/static/images/websiteImages/aiparel_logo.png'
     ];
 
-    const centeredBlock = div(wrapper, { id: 'generate_section' });
+    const fontOptions = [
+        'Arial', 'Alfa Slab One', 'Amatic SC', 'Bebas Neue', 'Bungee', 'Cinzel',
+        'Dancing Script', 'Indie Flower', 'Luckiest Guy', 'Monoton', 'Orbitron',
+        'Permanent Marker', 'Press Start 2P', 'Roboto', 'Rock Salt', 'Sofia',
+        'Tangerine', 'Ultra', 'Yellowtail'
+    ];
 
-    // DESIGN CONTAINER - three-column editor layout
-    const designContainer = div(centeredBlock, { class: 'editor-workspace' });
+    _dsUploadedImages = [];
 
-    // LEFT SIDEBAR - Image Library
-    const productContainer = div(designContainer, { class: 'editor-sidebar-left', id: 'products-container' });
-    const sidebarLibrary = div(productContainer, { class: 'image-library-sidebar' });
-    const sidebarTabs = div(sidebarLibrary, { class: 'image-library-tabs' });
-    button(sidebarTabs, { class: 'image-library-tab active', 'data-tab': 'popular', innerHTML: 'Popular' });
+    const wrapper = div(root, { class: 'ce-wrapper' });
 
-    const sidebarPopPanel = div(sidebarLibrary, { class: 'image-library-panel active', id: 'popular-panel-sidebar', 'data-tab': 'popular' });
-    const sidebarPopGrid = div(sidebarPopPanel, { class: 'image-library-sidebar-grid', id: 'popular-image-grid-sidebar' });
-    popularImages.forEach((src, index) => {
-        const gridItem = div(sidebarPopGrid, { class: 'image-library-item', 'data-src': src });
-        const imgEl = document.createElement('img');
+    // ── THREE-COLUMN LAYOUT ──
+    const workspace = div(wrapper, { class: 'ce-workspace' });
+
+    // ═══════════════════════════════════════════════════
+    // LEFT PANEL - Tabbed sidebar (collapsible)
+    // ═══════════════════════════════════════════════════
+    const leftPanel = div(workspace, { class: 'ce-left-panel', id: 'ce-left-panel' });
+
+    var leftToggle = document.createElement('button');
+    leftToggle.className = 'ce-panel-toggle ce-panel-toggle-left';
+    leftToggle.id = 'ce-left-toggle';
+    leftToggle.title = 'Collapse panel';
+    leftToggle.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>';
+    leftToggle.addEventListener('click', function() {
+        var panel = document.getElementById('ce-left-panel');
+        panel.classList.toggle('collapsed');
+        var isCollapsed = panel.classList.contains('collapsed');
+        leftToggle.innerHTML = isCollapsed
+            ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>'
+            : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>';
+        leftToggle.title = isCollapsed ? 'Expand panel' : 'Collapse panel';
+        setTimeout(function() { _ceResizeCanvasToContainer(); }, 300);
+    });
+    leftPanel.appendChild(leftToggle);
+
+    const tabBar = div(leftPanel, { class: 'ce-tab-bar' });
+    var tabData = [
+        { id: 'elements', label: 'Elements', icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>' },
+        { id: 'text', label: 'Text', icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>' },
+        { id: 'uploads', label: 'Uploads', icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>' }
+    ];
+    tabData.forEach(function(t, i) {
+        var btn = document.createElement('button');
+        btn.className = 'ce-tab-btn' + (i === 0 ? ' active' : '');
+        btn.setAttribute('data-tab', t.id);
+        btn.innerHTML = t.icon + ' ' + t.label;
+        btn.addEventListener('click', function() {
+            tabBar.querySelectorAll('.ce-tab-btn').forEach(function(b) { b.classList.remove('active'); });
+            btn.classList.add('active');
+            leftPanel.querySelectorAll('.ce-tab-panel').forEach(function(p) {
+                p.style.display = p.getAttribute('data-panel') === t.id ? 'flex' : 'none';
+            });
+        });
+        tabBar.appendChild(btn);
+    });
+
+    // ── Elements Panel ──
+    var elementsPanel = div(leftPanel, { class: 'ce-tab-panel', 'data-panel': 'elements', style: 'display:flex;' });
+    div(elementsPanel, { class: 'ce-panel-title', innerHTML: 'Image Library' });
+    var elemGrid = div(elementsPanel, { class: 'ce-image-grid' });
+    popularImages.forEach(function(src, idx) {
+        var item = document.createElement('div');
+        item.className = 'ce-grid-item';
+        var imgEl = document.createElement('img');
         imgEl.src = src;
-        imgEl.alt = `Popular ${index + 1}`;
-        gridItem.appendChild(imgEl);
+        imgEl.alt = 'Image ' + (idx + 1);
+        item.appendChild(imgEl);
+        item.addEventListener('click', function() { ceAddImage(src); });
+        elemGrid.appendChild(item);
     });
 
-    // CENTER - Canvas Area
-    const canvasContainerMain = div(designContainer, { class: 'editor-canvas-area', id: 'canvas-container-main' });
-    const canvasToolbar = div(canvasContainerMain, { class: 'editor-canvas-toolbar' });
-    p(canvasToolbar, {
-        class: 'editor-canvas-description',
-        id: 'designStudioDescription',
-        innerHTML: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg> Drag, resize and customize your design',
-        style: 'color:white; margin:0; font-size:0.85rem;'
+    // ── Text Panel ──
+    var textPanel = div(leftPanel, { class: 'ce-tab-panel', 'data-panel': 'text', style: 'display:none;' });
+    div(textPanel, { class: 'ce-panel-title', innerHTML: 'Add Text' });
+
+    var textPresets = [
+        { label: 'Add a heading', fontSize: 36, fontWeight: 'bold' },
+        { label: 'Add a subheading', fontSize: 24, fontWeight: '600' },
+        { label: 'Add body text', fontSize: 16, fontWeight: 'normal' }
+    ];
+    textPresets.forEach(function(preset) {
+        var presetBtn = document.createElement('button');
+        presetBtn.className = 'ce-text-preset';
+        presetBtn.innerHTML = preset.label;
+        presetBtn.style.fontSize = Math.min(preset.fontSize, 20) + 'px';
+        presetBtn.style.fontWeight = preset.fontWeight;
+        presetBtn.addEventListener('click', function() {
+            ceAddText(preset.label, { fontSize: preset.fontSize, fontWeight: preset.fontWeight });
+        });
+        textPanel.appendChild(presetBtn);
     });
 
-    const canvasContainer = div(canvasContainerMain, { class: 'editor-canvas-wrapper' });
-
-    // Hidden inputs for product selection compatibility
-    const createProductForm = form(canvasContainerMain, { name: 'createItemForm', id: 'createItemForm', style: 'display:none;' });
-    div(createProductForm, { id: 'productSelectionContainer', class: 'editor-product-selection' });
-    div(createProductForm, { id: 'dynamicDropdownsContainer', class: 'editor-attributes' });
-    div(createProductForm, { id: 'productMessage', class: 'createItemMessages' });
-
-    // RIGHT SIDEBAR - Tools & Properties
-    const toolsContainer = div(designContainer, { class: 'editor-sidebar-right' });
-    const toolsHeader = div(toolsContainer, { class: 'editor-sidebar-header' });
-    h3(toolsHeader, { innerHTML: 'Properties', class: 'editor-sidebar-title' });
-
-    const toolsPanel = div(toolsContainer, { class: 'editor-tools-panel' });
-
-    // Background Section
-    const backgroundSection = div(toolsPanel, { class: 'editor-tool-section' });
-    div(backgroundSection, { class: 'editor-tool-section-title', innerHTML: 'BACKGROUND COLOR' });
-    const backgroundTool = div(backgroundSection, { class: 'editor-tool-control', id: 'backgroundTool' });
-    input(backgroundTool, { type: 'color', id: 'bg-color-picker', class: 'editor-color-picker', value: '#f0f0f0', title: 'Change Background Color' });
-    const resetBgDiv = div(backgroundSection, { class: 'editor-tool-control' });
-    button(resetBgDiv, { class: 'editor-tool-btn editor-tool-btn-full', id: 'reset-bg-btn', title: 'Reset Background', innerHTML: 'Transparent' });
-
-    // Text Section
-    const textSection = div(toolsPanel, { class: 'editor-tool-section' });
-    div(textSection, { class: 'editor-tool-section-title', innerHTML: 'TEXT' });
-    const addTextButton = div(textSection, { class: 'editor-tool-control', id: 'addTextButton' });
-    button(addTextButton, { class: 'editor-tool-btn editor-tool-btn-full', id: 'add-text-btn', title: 'Add Text', innerHTML: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 7 4 4 20 4 20 7"></polyline><line x1="9" y1="20" x2="15" y2="20"></line><line x1="12" y1="4" x2="12" y2="20"></line></svg> Add Text' });
-
-    const fontOptions = {
-        "Alfa Slab One": "Alfa Slab One", "Amatic SC": "Amatic SC", "Bebas Neue": "Bebas Neue",
-        "Bungee": "Bungee", "Cinzel": "Cinzel", "Dancing Script": "Dancing Script",
-        "Indie Flower": "Indie Flower", "Luckiest Guy": "Luckiest Guy", "Monoton": "Monoton",
-        "Orbitron": "Orbitron", "Permanent Marker": "Permanent Marker", "Press Start 2P": "Press Start 2P",
-        "Roboto": "Roboto", "Rock Salt": "Rock Salt", "Sofia": "Sofia",
-        "Tangerine": "Tangerine", "Ultra": "Ultra", "Yellowtail": "Yellowtail"
-    };
-
-    const fontFamilyDiv = div(textSection, { class: 'editor-tool-control', id: 'fontFamilyDiv' });
-    createSelectWithOptions(fontFamilyDiv, { id: 'font-family', name: 'font-family' }, fontOptions, 'Font', 'Choose', 'fonts');
-
-    const textColorPickerDiv = div(textSection, { class: 'editor-tool-control', id: 'textColorPickerDiv' });
-    div(textColorPickerDiv, { class: 'editor-tool-label', innerHTML: 'TEXT COLOR' });
-    input(textColorPickerDiv, { type: 'color', id: 'text-color-picker', class: 'editor-color-picker', value: '#000000' });
-
-    const textFontSizeDiv = div(textSection, { class: 'editor-tool-control', id: 'textFontSizeDiv' });
-    div(textFontSizeDiv, { class: 'editor-tool-label', innerHTML: 'TEXT SIZE' });
-    input(textFontSizeDiv, { type: 'range', id: 'text-font-size', class: 'editor-slider', min: '10', max: '100', value: '20', style: 'width: 100%;' });
-    div(textFontSizeDiv, { id: 'text-size-value-label', class: 'editor-slider-value', innerHTML: '20' });
-
-    // Image Zoom Section
-    const zoomSection = div(toolsPanel, { class: 'editor-tool-section' });
-    div(zoomSection, { class: 'editor-tool-section-title', innerHTML: 'IMAGE ZOOM' });
-    const imageZoomDiv = div(zoomSection, { class: 'editor-tool-control', id: 'imageZoomDiv' });
-    const zoomSlider = input(imageZoomDiv, { type: 'range', id: 'image-zoom-slider', class: 'editor-slider', min: '50', max: '200', value: '100', step: '5' });
-    div(imageZoomDiv, { id: 'zoom-value-label', class: 'editor-slider-value', innerHTML: '100%' });
-    const zoomResetDiv = div(zoomSection, { class: 'editor-tool-control', id: 'zoomResetDiv' });
-    const resetZoomBtn = button(zoomResetDiv, { class: 'editor-tool-btn editor-tool-btn-full', id: 'reset-zoom-btn', innerHTML: 'Reset Zoom' });
-    zoomSlider.addEventListener('input', function(e) {
-        const zoomPercent = parseInt(e.target.value);
-        document.getElementById('zoom-value-label').innerHTML = zoomPercent + '%';
-        applyImageZoom(zoomPercent);
+    div(textPanel, { class: 'ce-panel-divider' });
+    div(textPanel, { class: 'ce-panel-subtitle', innerHTML: 'Font Family' });
+    var fontSelect = document.createElement('select');
+    fontSelect.className = 'ce-select';
+    fontSelect.id = 'ce-font-family';
+    fontOptions.forEach(function(f) {
+        var opt = document.createElement('option');
+        opt.value = f;
+        opt.textContent = f;
+        fontSelect.appendChild(opt);
     });
-    resetZoomBtn.addEventListener('click', function() {
-        document.getElementById('image-zoom-slider').value = 100;
-        document.getElementById('zoom-value-label').innerHTML = '100%';
-        applyImageZoom(100);
+    fontSelect.addEventListener('change', function() {
+        if (!myCanvas) return;
+        var active = myCanvas.getActiveObject();
+        if (!active || active.type !== 'i-text') return;
+        WebFont.load({
+            google: { families: [fontSelect.value] },
+            active: function() {
+                active.set({ fontFamily: fontSelect.value });
+                myCanvas.renderAll();
+            }
+        });
+    });
+    textPanel.appendChild(fontSelect);
+
+    var textFormatRow = div(textPanel, { class: 'ce-format-row' });
+    [
+        { id: 'bold', label: 'B', prop: 'fontWeight', on: 'bold', off: 'normal', style: 'font-weight:bold;' },
+        { id: 'italic', label: 'I', prop: 'fontStyle', on: 'italic', off: 'normal', style: 'font-style:italic;' },
+        { id: 'underline', label: 'U', prop: 'underline', on: true, off: false, style: 'text-decoration:underline;' }
+    ].forEach(function(fmt) {
+        var btn = document.createElement('button');
+        btn.className = 'ce-format-btn';
+        btn.id = 'ce-fmt-' + fmt.id;
+        btn.innerHTML = fmt.label;
+        btn.setAttribute('style', fmt.style);
+        btn.addEventListener('click', function() {
+            if (!myCanvas) return;
+            var active = myCanvas.getActiveObject();
+            if (!active || active.type !== 'i-text') return;
+            var current = active.get(fmt.prop);
+            var isOn = current === fmt.on;
+            active.set(fmt.prop, isOn ? fmt.off : fmt.on);
+            btn.classList.toggle('active', !isOn);
+            myCanvas.renderAll();
+        });
+        textFormatRow.appendChild(btn);
     });
 
-    // Delete Section
-    const deleteSection = div(toolsPanel, { class: 'editor-tool-section' });
-    const deleteObjectDiv = div(deleteSection, { class: 'editor-tool-control', id: 'deleteObjectDiv' });
-    button(deleteObjectDiv, { class: 'editor-tool-btn editor-tool-btn-full editor-tool-btn-danger', id: 'delete-btn', title: 'Delete Selected Object', innerHTML: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg> Delete' });
+    var alignRow = div(textPanel, { class: 'ce-format-row' });
+    ['left', 'center', 'right'].forEach(function(al) {
+        var icons = { left: '&#9776;', center: '&#9776;', right: '&#9776;' };
+        var btn = document.createElement('button');
+        btn.className = 'ce-format-btn';
+        btn.innerHTML = al.charAt(0).toUpperCase() + al.slice(1);
+        btn.style.fontSize = '0.7rem';
+        btn.addEventListener('click', function() {
+            if (!myCanvas) return;
+            var active = myCanvas.getActiveObject();
+            if (!active || active.type !== 'i-text') return;
+            active.set({ textAlign: al });
+            myCanvas.renderAll();
+        });
+        alignRow.appendChild(btn);
+    });
 
-    // Hidden fields for canvas data
-    const compiledOrderDataDiv = div(canvasContainerMain, { id: 'generatedImagesrcDiv' });
-    input(compiledOrderDataDiv, { type: 'text', name: 'generatedImagesrc', id: 'generatedImagesrc', style: 'display: none;', value: '' });
-    input(compiledOrderDataDiv, { type: 'text', name: 'dataUrlHidden', id: 'dataUrlHidden', style: 'display: none;', value: '' });
-    input(canvasContainerMain, { type: 'hidden', id: 'selected-shirt-style', name: 'selectedShirtStyle', value: 'centered-btn' });
+    div(textPanel, { class: 'ce-panel-subtitle', innerHTML: 'Text Color' });
+    var textColorInput = document.createElement('input');
+    textColorInput.type = 'color';
+    textColorInput.className = 'ce-color-input';
+    textColorInput.value = '#000000';
+    textColorInput.addEventListener('input', function() {
+        if (!myCanvas) return;
+        var active = myCanvas.getActiveObject();
+        if (!active || active.type !== 'i-text') return;
+        active.set({ fill: textColorInput.value });
+        myCanvas.renderAll();
+    });
+    textPanel.appendChild(textColorInput);
 
-    // CANVAS ELEMENT
-    canvas(canvasContainer, { id: 'c' });
-    build_canvas([512, 512], 'transparent', popularImages[0]);
+    div(textPanel, { class: 'ce-panel-subtitle', innerHTML: 'Text Size' });
+    var textSizeSlider = document.createElement('input');
+    textSizeSlider.type = 'range';
+    textSizeSlider.className = 'ce-slider';
+    textSizeSlider.min = '8';
+    textSizeSlider.max = '120';
+    textSizeSlider.value = '28';
+    var textSizeLabel = div(textPanel, { class: 'ce-slider-value', innerHTML: '28px' });
+    textSizeSlider.addEventListener('input', function() {
+        textSizeLabel.innerHTML = textSizeSlider.value + 'px';
+        if (!myCanvas) return;
+        var active = myCanvas.getActiveObject();
+        if (!active || active.type !== 'i-text') return;
+        active.set({ fontSize: parseInt(textSizeSlider.value) });
+        myCanvas.renderAll();
+    });
+    textPanel.appendChild(textSizeSlider);
 
-    // Initialize sidebar image selection
-    initImageLibrarySidebar();
+    // ── Uploads Panel ──
+    var uploadsPanel = div(leftPanel, { class: 'ce-tab-panel', 'data-panel': 'uploads', style: 'display:none;' });
+    div(uploadsPanel, { class: 'ce-panel-title', innerHTML: 'Upload Images' });
+
+    var dropzone = div(uploadsPanel, { class: 'ce-dropzone', id: 'ce-dropzone' });
+    div(dropzone, { class: 'ce-dropzone-icon', innerHTML: '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#999" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>' });
+    div(dropzone, { class: 'ce-dropzone-text', innerHTML: 'Drag & drop images here' });
+    div(dropzone, { class: 'ce-dropzone-subtext', innerHTML: 'or click to browse' });
+
+    var fileInput = document.createElement('input');
+    fileInput.type = 'file';
+    fileInput.accept = 'image/*';
+    fileInput.multiple = true;
+    fileInput.style.display = 'none';
+    fileInput.id = 'ce-file-input';
+    uploadsPanel.appendChild(fileInput);
+
+    dropzone.addEventListener('click', function() { fileInput.click(); });
+    dropzone.addEventListener('dragover', function(e) { e.preventDefault(); dropzone.classList.add('dragover'); });
+    dropzone.addEventListener('dragleave', function() { dropzone.classList.remove('dragover'); });
+    dropzone.addEventListener('drop', function(e) {
+        e.preventDefault();
+        dropzone.classList.remove('dragover');
+        _dsHandleFiles(e.dataTransfer.files);
+    });
+    fileInput.addEventListener('change', function() {
+        _dsHandleFiles(fileInput.files);
+        fileInput.value = '';
+    });
+
+    var uploadGrid = div(uploadsPanel, { class: 'ce-image-grid', id: 'ce-upload-grid' });
+
+    // ═══════════════════════════════════════════════════
+    // CENTER - Canvas + Toolbar
+    // ═══════════════════════════════════════════════════
+    var centerPanel = div(workspace, { class: 'ce-center-panel' });
+
+    // Top toolbar
+    var toolbar = div(centerPanel, { class: 'ce-toolbar' });
+
+    var tbLeft = div(toolbar, { class: 'ce-toolbar-group' });
+    var undoBtn = document.createElement('button');
+    undoBtn.className = 'ce-tb-btn';
+    undoBtn.id = 'ce-undo-btn';
+    undoBtn.title = 'Undo (Ctrl+Z)';
+    undoBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>';
+    undoBtn.disabled = true;
+    undoBtn.addEventListener('click', function() { ceUndo(); });
+    tbLeft.appendChild(undoBtn);
+
+    var redoBtn = document.createElement('button');
+    redoBtn.className = 'ce-tb-btn';
+    redoBtn.id = 'ce-redo-btn';
+    redoBtn.title = 'Redo (Ctrl+Y)';
+    redoBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>';
+    redoBtn.disabled = true;
+    redoBtn.addEventListener('click', function() { ceRedo(); });
+    tbLeft.appendChild(redoBtn);
+
+    var tbCenter = div(toolbar, { class: 'ce-toolbar-group' });
+    var zoomOutBtn = document.createElement('button');
+    zoomOutBtn.className = 'ce-tb-btn';
+    zoomOutBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/></svg>';
+    zoomOutBtn.addEventListener('click', function() {
+        var z = Math.max(0.2, ceGetZoom() - 0.1);
+        ceSetZoom(z);
+    });
+    tbCenter.appendChild(zoomOutBtn);
+
+    var zoomLabel = document.createElement('span');
+    zoomLabel.className = 'ce-zoom-label';
+    zoomLabel.id = 'ce-zoom-label';
+    zoomLabel.textContent = '100%';
+    tbCenter.appendChild(zoomLabel);
+
+    var zoomInBtn = document.createElement('button');
+    zoomInBtn.className = 'ce-tb-btn';
+    zoomInBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>';
+    zoomInBtn.addEventListener('click', function() {
+        var z = Math.min(5, ceGetZoom() + 0.1);
+        ceSetZoom(z);
+    });
+    tbCenter.appendChild(zoomInBtn);
+
+    var fitBtn = document.createElement('button');
+    fitBtn.className = 'ce-tb-btn';
+    fitBtn.title = 'Reset view';
+    fitBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>';
+    fitBtn.addEventListener('click', function() { ceResetView(); });
+    tbCenter.appendChild(fitBtn);
+
+    var tbRight = div(toolbar, { class: 'ce-toolbar-group' });
+
+    var bgColorLabel = document.createElement('span');
+    bgColorLabel.className = 'ce-tb-label';
+    bgColorLabel.textContent = 'BG';
+    tbRight.appendChild(bgColorLabel);
+
+    var bgPicker = document.createElement('input');
+    bgPicker.type = 'color';
+    bgPicker.className = 'ce-tb-color';
+    bgPicker.id = 'ce-bg-picker';
+    bgPicker.value = '#ffffff';
+    bgPicker.addEventListener('input', function() { ceSetBackground(bgPicker.value); });
+    tbRight.appendChild(bgPicker);
+
+    var clearBtn = document.createElement('button');
+    clearBtn.className = 'ce-tb-btn ce-tb-btn-danger';
+    clearBtn.title = 'Clear canvas';
+    clearBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
+    clearBtn.addEventListener('click', function() {
+        if (confirm('Clear all objects from the canvas?')) ceClearCanvas();
+    });
+    tbRight.appendChild(clearBtn);
+
+    // Canvas container
+    var canvasArea = div(centerPanel, { class: 'ce-canvas-area' });
+    var canvasEl = document.createElement('canvas');
+    canvasEl.id = 'c';
+    canvasArea.appendChild(canvasEl);
+
+    // Hidden compat fields
+    var hiddenDiv = div(centerPanel, { style: 'display:none;' });
+    input(hiddenDiv, { type: 'hidden', id: 'generatedImagesrc', value: '' });
+    input(hiddenDiv, { type: 'hidden', id: 'dataUrlHidden', value: '' });
+    input(hiddenDiv, { type: 'hidden', id: 'selected-shirt-style', value: 'centered-btn' });
+
+    // ═══════════════════════════════════════════════════
+    // RIGHT PANEL - Layers + Properties (collapsible)
+    // ═══════════════════════════════════════════════════
+    var rightPanel = div(workspace, { class: 'ce-right-panel', id: 'ce-right-panel' });
+
+    var rightToggle = document.createElement('button');
+    rightToggle.className = 'ce-panel-toggle ce-panel-toggle-right';
+    rightToggle.id = 'ce-right-toggle';
+    rightToggle.title = 'Collapse panel';
+    rightToggle.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>';
+    rightToggle.addEventListener('click', function() {
+        var panel = document.getElementById('ce-right-panel');
+        panel.classList.toggle('collapsed');
+        var isCollapsed = panel.classList.contains('collapsed');
+        rightToggle.innerHTML = isCollapsed
+            ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>'
+            : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>';
+        rightToggle.title = isCollapsed ? 'Expand panel' : 'Collapse panel';
+        setTimeout(function() { _ceResizeCanvasToContainer(); }, 300);
+    });
+    rightPanel.appendChild(rightToggle);
+
+    // Layers section
+    div(rightPanel, { class: 'ce-panel-title', innerHTML: 'Layers' });
+    var layersList = div(rightPanel, { class: 'ce-layers-list', id: 'ce-layers-list' });
+    div(layersList, { class: 'ce-layers-empty', innerHTML: 'No layers yet' });
+
+    div(rightPanel, { class: 'ce-panel-divider' });
+
+    // Properties section
+    div(rightPanel, { class: 'ce-panel-title', innerHTML: 'Properties' });
+    var propsContainer = div(rightPanel, { class: 'ce-props-container', id: 'ce-props-container' });
+    div(propsContainer, { class: 'ce-props-empty', innerHTML: 'Select an object to edit its properties' });
+
+    // ── INIT CANVAS ──
+    build_canvas(null, null, null);
+
+    // Wire change callback
+    ceSetOnChange(function() {
+        _dsRefreshLayers();
+        _dsRefreshProps();
+        _dsRefreshToolbar();
+    });
+
+    _dsRefreshLayers();
+    _dsRefreshToolbar();
+}
+
+function _dsHandleFiles(fileList) {
+    Array.from(fileList).forEach(function(file) {
+        if (!file.type.startsWith('image/')) return;
+        var reader = new FileReader();
+        reader.onload = function(e) {
+            var dataUrl = e.target.result;
+            _dsUploadedImages.push(dataUrl);
+            _dsAddUploadThumbnail(dataUrl);
+            ceAddImage(dataUrl);
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+function _dsAddUploadThumbnail(dataUrl) {
+    var grid = document.getElementById('ce-upload-grid');
+    if (!grid) return;
+    var item = document.createElement('div');
+    item.className = 'ce-grid-item ce-grid-item-upload';
+    var imgEl = document.createElement('img');
+    imgEl.src = dataUrl;
+    imgEl.alt = 'Uploaded';
+    item.appendChild(imgEl);
+    imgEl.addEventListener('click', function() { ceAddImage(dataUrl); });
+
+    var delBtn = document.createElement('button');
+    delBtn.className = 'ce-upload-delete';
+    delBtn.innerHTML = '&times;';
+    delBtn.title = 'Remove';
+    delBtn.addEventListener('click', function(e) {
+        e.stopPropagation();
+        var idx = _dsUploadedImages.indexOf(dataUrl);
+        if (idx !== -1) _dsUploadedImages.splice(idx, 1);
+        item.remove();
+    });
+    item.appendChild(delBtn);
+
+    grid.insertBefore(item, grid.firstChild);
+}
+
+function _dsRefreshLayers() {
+    var container = document.getElementById('ce-layers-list');
+    if (!container) return;
+    var layers = ceGetLayers();
+    container.innerHTML = '';
+
+    if (layers.length === 0) {
+        div(container, { class: 'ce-layers-empty', innerHTML: 'No layers yet' });
+        return;
+    }
+
+    var active = myCanvas ? myCanvas.getActiveObject() : null;
+
+    for (var i = layers.length - 1; i >= 0; i--) {
+        (function(layer) {
+            var row = document.createElement('div');
+            row.className = 'ce-layer-row' + (active === layer.obj ? ' active' : '');
+
+            var icon = document.createElement('span');
+            icon.className = 'ce-layer-icon';
+            if (layer.type === 'image') {
+                icon.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>';
+            } else {
+                icon.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>';
+            }
+            row.appendChild(icon);
+
+            var nameSpan = document.createElement('span');
+            nameSpan.className = 'ce-layer-name';
+            nameSpan.textContent = layer.name;
+            row.appendChild(nameSpan);
+
+            nameSpan.addEventListener('click', function() { ceSelectLayer(layer.index); });
+            icon.addEventListener('click', function() { ceSelectLayer(layer.index); });
+
+            var controls = document.createElement('span');
+            controls.className = 'ce-layer-controls';
+
+            var upBtn = document.createElement('button');
+            upBtn.className = 'ce-layer-btn';
+            upBtn.innerHTML = '&#9650;';
+            upBtn.title = 'Move up';
+            upBtn.addEventListener('click', function(e) { e.stopPropagation(); ceMoveLayer(layer.index, 'up'); });
+            controls.appendChild(upBtn);
+
+            var downBtn = document.createElement('button');
+            downBtn.className = 'ce-layer-btn';
+            downBtn.innerHTML = '&#9660;';
+            downBtn.title = 'Move down';
+            downBtn.addEventListener('click', function(e) { e.stopPropagation(); ceMoveLayer(layer.index, 'down'); });
+            controls.appendChild(downBtn);
+
+            var visBtn = document.createElement('button');
+            visBtn.className = 'ce-layer-btn' + (layer.visible ? '' : ' off');
+            visBtn.innerHTML = layer.visible ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>' : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+            visBtn.title = layer.visible ? 'Hide' : 'Show';
+            visBtn.addEventListener('click', function(e) { e.stopPropagation(); ceToggleLayerVisibility(layer.index); });
+            controls.appendChild(visBtn);
+
+            var lockBtn = document.createElement('button');
+            lockBtn.className = 'ce-layer-btn' + (layer.locked ? ' off' : '');
+            lockBtn.innerHTML = layer.locked ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>' : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>';
+            lockBtn.title = layer.locked ? 'Unlock' : 'Lock';
+            lockBtn.addEventListener('click', function(e) { e.stopPropagation(); ceToggleLayerLock(layer.index); });
+            controls.appendChild(lockBtn);
+
+            row.appendChild(controls);
+            container.appendChild(row);
+        })(layers[i]);
+    }
+}
+
+function _dsRefreshProps() {
+    var container = document.getElementById('ce-props-container');
+    if (!container) return;
+    container.innerHTML = '';
+
+    if (!myCanvas) {
+        div(container, { class: 'ce-props-empty', innerHTML: 'Select an object to edit its properties' });
+        return;
+    }
+
+    var active = myCanvas.getActiveObject();
+    if (!active) {
+        div(container, { class: 'ce-props-empty', innerHTML: 'Select an object to edit its properties' });
+        return;
+    }
+
+    // Common: position
+    var posSection = div(container, { class: 'ce-prop-group' });
+    div(posSection, { class: 'ce-prop-label', innerHTML: 'Position' });
+    var posRow = div(posSection, { class: 'ce-prop-row' });
+
+    var xLabel = document.createElement('label');
+    xLabel.className = 'ce-prop-inline-label';
+    xLabel.textContent = 'X';
+    posRow.appendChild(xLabel);
+    var xInput = document.createElement('input');
+    xInput.type = 'number';
+    xInput.className = 'ce-prop-number';
+    xInput.value = Math.round(active.left || 0);
+    xInput.addEventListener('change', function() { active.set({ left: parseInt(xInput.value) }); myCanvas.renderAll(); });
+    posRow.appendChild(xInput);
+
+    var yLabel = document.createElement('label');
+    yLabel.className = 'ce-prop-inline-label';
+    yLabel.textContent = 'Y';
+    posRow.appendChild(yLabel);
+    var yInput = document.createElement('input');
+    yInput.type = 'number';
+    yInput.className = 'ce-prop-number';
+    yInput.value = Math.round(active.top || 0);
+    yInput.addEventListener('change', function() { active.set({ top: parseInt(yInput.value) }); myCanvas.renderAll(); });
+    posRow.appendChild(yInput);
+
+    // Rotation
+    var rotSection = div(container, { class: 'ce-prop-group' });
+    div(rotSection, { class: 'ce-prop-label', innerHTML: 'Rotation' });
+    var rotSlider = document.createElement('input');
+    rotSlider.type = 'range';
+    rotSlider.className = 'ce-slider';
+    rotSlider.min = '0';
+    rotSlider.max = '360';
+    rotSlider.value = Math.round(active.angle || 0);
+    var rotLabel = div(rotSection, { class: 'ce-slider-value', innerHTML: Math.round(active.angle || 0) + '\u00B0' });
+    rotSlider.addEventListener('input', function() {
+        rotLabel.innerHTML = rotSlider.value + '\u00B0';
+        active.set({ angle: parseInt(rotSlider.value) });
+        active.setCoords();
+        myCanvas.renderAll();
+    });
+    rotSection.appendChild(rotSlider);
+
+    // Opacity
+    var opacSection = div(container, { class: 'ce-prop-group' });
+    div(opacSection, { class: 'ce-prop-label', innerHTML: 'Opacity' });
+    var opacSlider = document.createElement('input');
+    opacSlider.type = 'range';
+    opacSlider.className = 'ce-slider';
+    opacSlider.min = '0';
+    opacSlider.max = '100';
+    opacSlider.value = Math.round((active.opacity || 1) * 100);
+    var opacLabel = div(opacSection, { class: 'ce-slider-value', innerHTML: Math.round((active.opacity || 1) * 100) + '%' });
+    opacSlider.addEventListener('input', function() {
+        opacLabel.innerHTML = opacSlider.value + '%';
+        active.set({ opacity: parseInt(opacSlider.value) / 100 });
+        myCanvas.renderAll();
+    });
+    opacSection.appendChild(opacSlider);
+
+    // Image-specific: flip
+    if (active.type === 'image') {
+        var flipSection = div(container, { class: 'ce-prop-group' });
+        div(flipSection, { class: 'ce-prop-label', innerHTML: 'Flip' });
+        var flipRow = div(flipSection, { class: 'ce-prop-row' });
+
+        var flipH = document.createElement('button');
+        flipH.className = 'ce-prop-btn';
+        flipH.textContent = 'Flip H';
+        flipH.addEventListener('click', function() {
+            active.set({ flipX: !active.flipX });
+            myCanvas.renderAll();
+        });
+        flipRow.appendChild(flipH);
+
+        var flipV = document.createElement('button');
+        flipV.className = 'ce-prop-btn';
+        flipV.textContent = 'Flip V';
+        flipV.addEventListener('click', function() {
+            active.set({ flipY: !active.flipY });
+            myCanvas.renderAll();
+        });
+        flipRow.appendChild(flipV);
+    }
+
+    // Text-specific
+    if (active.type === 'i-text') {
+        var textPropSection = div(container, { class: 'ce-prop-group' });
+        div(textPropSection, { class: 'ce-prop-label', innerHTML: 'Text Style' });
+
+        var fontRow = div(textPropSection, { class: 'ce-prop-row' });
+        var fSelect = document.createElement('select');
+        fSelect.className = 'ce-select';
+        ['Arial', 'Alfa Slab One', 'Amatic SC', 'Bebas Neue', 'Bungee', 'Cinzel',
+         'Dancing Script', 'Indie Flower', 'Luckiest Guy', 'Monoton', 'Orbitron',
+         'Permanent Marker', 'Press Start 2P', 'Roboto', 'Rock Salt', 'Sofia',
+         'Tangerine', 'Ultra', 'Yellowtail'].forEach(function(f) {
+            var opt = document.createElement('option');
+            opt.value = f;
+            opt.textContent = f;
+            if (f === active.fontFamily) opt.selected = true;
+            fSelect.appendChild(opt);
+        });
+        fSelect.addEventListener('change', function() {
+            WebFont.load({
+                google: { families: [fSelect.value] },
+                active: function() {
+                    active.set({ fontFamily: fSelect.value });
+                    myCanvas.renderAll();
+                }
+            });
+        });
+        fontRow.appendChild(fSelect);
+
+        div(textPropSection, { class: 'ce-prop-label', innerHTML: 'Font Size' });
+        var fSizeSlider = document.createElement('input');
+        fSizeSlider.type = 'range';
+        fSizeSlider.className = 'ce-slider';
+        fSizeSlider.min = '8';
+        fSizeSlider.max = '120';
+        fSizeSlider.value = active.fontSize || 28;
+        var fSizeLabel = div(textPropSection, { class: 'ce-slider-value', innerHTML: (active.fontSize || 28) + 'px' });
+        fSizeSlider.addEventListener('input', function() {
+            fSizeLabel.innerHTML = fSizeSlider.value + 'px';
+            active.set({ fontSize: parseInt(fSizeSlider.value) });
+            myCanvas.renderAll();
+        });
+        textPropSection.appendChild(fSizeSlider);
+
+        div(textPropSection, { class: 'ce-prop-label', innerHTML: 'Color' });
+        var tColorInput = document.createElement('input');
+        tColorInput.type = 'color';
+        tColorInput.className = 'ce-color-input';
+        tColorInput.value = active.fill || '#000000';
+        tColorInput.addEventListener('input', function() {
+            active.set({ fill: tColorInput.value });
+            myCanvas.renderAll();
+        });
+        textPropSection.appendChild(tColorInput);
+    }
+
+    // Delete button
+    div(container, { class: 'ce-panel-divider' });
+    var delBtn = document.createElement('button');
+    delBtn.className = 'ce-prop-btn ce-prop-btn-danger';
+    delBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg> Delete';
+    delBtn.addEventListener('click', function() { ceDeleteSelected(); });
+    container.appendChild(delBtn);
+}
+
+function _dsRefreshToolbar() {
+    var undoBtn = document.getElementById('ce-undo-btn');
+    var redoBtn = document.getElementById('ce-redo-btn');
+    var zoomLabel = document.getElementById('ce-zoom-label');
+    var bgPicker = document.getElementById('ce-bg-picker');
+    if (undoBtn) undoBtn.disabled = !ceCanUndo();
+    if (redoBtn) redoBtn.disabled = !ceCanRedo();
+    if (zoomLabel) zoomLabel.textContent = Math.round(ceGetZoom() * 100) + '%';
+    if (bgPicker && typeof ceGetBackgroundColor === 'function') bgPicker.value = ceGetBackgroundColor();
 }
